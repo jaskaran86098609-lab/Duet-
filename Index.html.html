@@ -1,0 +1,2424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Duet — Couples Game Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0f1021;
+      --bg-secondary: #181a33;
+      --accent-1: #6366f1;
+      --accent-2: #fb7185;
+      --accent-glow: rgba(99, 102, 241, 0.35);
+      --glass-bg: rgba(255, 255, 255, 0.06);
+      --glass-border: rgba(255, 255, 255, 0.12);
+    }
+
+    body.spicy-mode {
+      --bg-primary: #14060c;
+      --bg-secondary: #240915;
+      --accent-1: #e11d48;
+      --accent-2: #f43f5e;
+      --accent-glow: rgba(225, 29, 72, 0.45);
+      --glass-bg: rgba(255, 20, 80, 0.07);
+      --glass-border: rgba(255, 60, 110, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: #f8fafc;
+      margin: 0;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      transition: background-color 0.5s ease;
+      background-image:
+        radial-gradient(circle at 15% 15%, var(--accent-glow) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(251, 113, 133, 0.18) 0%, transparent 45%);
+    }
+
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      transition: background 0.4s ease, border-color 0.4s ease, transform 0.2s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      box-shadow: 0 8px 24px -6px var(--accent-glow);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+
+    /* 3D Card Flip for Truth or Dare */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card-inner.flipped {
+      transform: rotateY(180deg);
+    }
+    .flip-card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flip-card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Animations */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-1deg); }
+      40% { transform: translateX(8px) rotate(1deg); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-48px) scale(1.25); }
+    }
+    .float-score {
+      position: absolute;
+      pointer-events: none;
+      font-weight: 800;
+      animation: floatUp 0.7s ease-out forwards;
+      z-index: 30;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.85) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Custom Range Slider for Heat */
+    input[type="range"].heat-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f472b6, #fb7185, #e11d48, #9f1239);
+      outline: none;
+    }
+    input[type="range"].heat-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #e11d48;
+      box-shadow: 0 0 16px rgba(225, 29, 72, 0.7);
+      cursor: pointer;
+    }
+
+    /* Hide scrollbar cleanly */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="antialiased selection:bg-rose-500/30">
+
+  <!-- Confetti Overlay Canvas -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 w-full h-full"></canvas>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
+
+  <!-- App Wrapper -->
+  <div class="max-w-md mx-auto min-h-dvh flex flex-col px-4 pb-8 pt-3 relative z-10">
+
+    <!-- Persistent Top Bar (Hidden on Lobby) -->
+    <header id="top-bar" class="hidden items-center justify-between gap-2 mb-4 glass rounded-2xl px-3 py-2.5">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="flex items-center -space-x-2 shrink-0">
+          <span id="hdr-p1-avatar" class="w-8 h-8 rounded-full bg-indigo-500/30 border border-white/20 flex items-center justify-center text-base">🐻</span>
+          <span id="hdr-p2-avatar" class="w-8 h-8 rounded-full bg-rose-500/30 border border-white/20 flex items-center justify-center text-base">🐰</span>
+        </div>
+        <div class="truncate">
+          <div class="flex items-center gap-1.5 text-xs font-bold leading-tight">
+            <span id="hdr-p1-name" class="truncate max-w-[68px]">Player 1</span>
+            <span class="text-white/40">&</span>
+            <span id="hdr-p2-name" class="truncate max-w-[68px]">Player 2</span>
+          </div>
+          <div class="text-[11px] text-white/60 flex items-center gap-1.5">
+            <span>Score: <strong id="hdr-scores" class="text-white">0 - 0</strong></span>
+            <span id="hdr-room-badge" class="hidden px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono tracking-wider text-rose-300"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-custom-prompts" title="Custom Prompts" class="w-9 h-9 rounded-xl glass flex items-center justify-center text-sm hover:bg-white/15 active:scale-95">
+          ✍️
+        </button>
+        <button id="btn-sound-toggle" title="Toggle Sound" class="w-9 h-9 rounded-xl glass flex items-center justify-center text-sm hover:bg-white/15 active:scale-95">
+          🔊
+        </button>
+        <button id="btn-leave-lobby" title="Exit to Lobby" class="w-9 h-9 rounded-xl glass flex items-center justify-center text-xs text-white/70 hover:text-white hover:bg-white/15 active:scale-95">
+          ✕
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== VIEW 1: LOBBY ==================== -->
+    <section id="view-lobby" class="flex-1 flex flex-col justify-center py-4 animate-pop">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full glass text-xs font-semibold text-rose-300 mb-3">
+          <span>✨</span> 2-Player Couples Arcade
+        </div>
+        <h1 class="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-300 via-white to-rose-300 bg-clip-text text-transparent">
+          Duet
+        </h1>
+        <p class="text-sm text-white/60 mt-1">Chill games by day. Spicy dares after dark.</p>
+      </div>
+
+      <!-- Profile Card -->
+      <div class="glass rounded-3xl p-5 mb-4">
+        <label class="block text-xs font-semibold uppercase tracking-wider text-white/60 mb-2">Your Nickname</label>
+        <input id="input-my-name" type="text" maxlength="14" placeholder="e.g. Alex" value="Alex"
+          class="w-full rounded-2xl bg-black/30 border border-white/15 px-4 py-3 text-base font-semibold text-white placeholder-white/30 focus:outline-none focus:border-rose-400 mb-4" />
+
+        <label class="block text-xs font-semibold uppercase tracking-wider text-white/60 mb-2">Pick Your Avatar</label>
+        <div id="avatar-picker" class="grid grid-cols-6 gap-2">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Connection Mode Tabs -->
+      <div class="glass rounded-3xl p-5 space-y-4">
+        <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-black/30">
+          <button id="tab-local" class="py-2.5 rounded-xl text-xs font-bold transition-all bg-white/15 text-white shadow">
+            📱 1 Phone (Pass & Play)
+          </button>
+          <button id="tab-online" class="py-2.5 rounded-xl text-xs font-bold transition-all text-white/60 hover:text-white">
+            🌐 2 Phones (Online)
+          </button>
+        </div>
+
+        <!-- Local Setup -->
+        <div id="panel-local" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-white/60 mb-1.5">Partner's Nickname</label>
+            <input id="input-partner-name" type="text" maxlength="14" placeholder="e.g. Sam" value="Sam"
+              class="w-full rounded-2xl bg-black/30 border border-white/15 px-4 py-3 text-base font-semibold text-white placeholder-white/30 focus:outline-none focus:border-indigo-400" />
+          </div>
+          <button id="btn-start-local" class="w-full py-3.5 rounded-2xl btn-primary font-bold text-base text-white">
+            Start Playing Together →
+          </button>
+        </div>
+
+        <!-- Online Setup -->
+        <div id="panel-online" class="hidden space-y-3">
+          <button id="btn-create-room" class="w-full py-3.5 rounded-2xl btn-primary font-bold text-sm text-white flex items-center justify-center gap-2">
+            <span>✨</span> Create Private Room
+          </button>
+          <div class="flex items-center gap-3">
+            <div class="h-px bg-white/10 flex-1"></div>
+            <span class="text-xs text-white/40 font-semibold">OR JOIN PARTNER</span>
+            <div class="h-px bg-white/10 flex-1"></div>
+          </div>
+          <div class="flex gap-2">
+            <input id="input-room-code" type="text" maxlength="4" placeholder="CODE"
+              class="w-28 text-center uppercase tracking-[0.25em] font-mono text-lg font-extrabold rounded-2xl bg-black/30 border border-white/15 px-3 py-3 text-white placeholder-white/25 focus:outline-none focus:border-rose-400" />
+            <button id="btn-join-room" class="flex-1 py-3 rounded-2xl glass font-bold text-sm hover:bg-white/15 active:scale-95">
+              Join Room →
+            </button>
+          </div>
+          <p id="online-status-note" class="text-[11px] text-center text-white/50">
+            Real-time sync across two phones with a 4-letter code.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: GAME HUB ==================== -->
+    <section id="view-hub" class="hidden flex-1 flex-col animate-pop">
+      <!-- Mode Switcher -->
+      <div class="glass rounded-3xl p-1.5 mb-5 relative grid grid-cols-2">
+        <div id="mode-pill" class="absolute top-1.5 bottom-1.5 left-1.5 w-[calc(50%-6px)] rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300 shadow-lg"></div>
+        <button id="btn-mode-chill" class="relative z-10 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 text-white transition-colors">
+          <span>🌙</span> Chill Mode
+        </button>
+        <button id="btn-mode-spicy" class="relative z-10 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 text-white/60 transition-colors">
+          <span>🔥</span> After Dark
+        </button>
+      </div>
+
+      <!-- Section Header -->
+      <div class="flex items-center justify-between mb-3 px-1">
+        <div>
+          <h2 id="hub-section-title" class="text-xl font-extrabold">Chill Arcade</h2>
+          <p id="hub-section-sub" class="text-xs text-white/60">Fun, chaotic & cozy games for two</p>
+        </div>
+        <span id="hub-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+          3 Games
+        </span>
+      </div>
+
+      <!-- Chill Games Grid -->
+      <div id="grid-chill" class="space-y-3">
+        <button onclick="openGame('sync')" class="w-full text-left glass rounded-3xl p-4 flex items-center gap-4 hover:bg-white/10 active:scale-[0.98] transition-all group">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-2xl shadow-lg shrink-0 group-hover:scale-105 transition-transform">
+            💞
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-base">Sync Check</h3>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/25 text-indigo-200 font-semibold">Lock-In</span>
+            </div>
+            <p class="text-xs text-white/60 mt-0.5">Secretly answer couples prompts & see if your minds match.</p>
+          </div>
+          <span class="text-white/40 text-lg">›</span>
+        </button>
+
+        <button onclick="openGame('tap')" class="w-full text-left glass rounded-3xl p-4 flex items-center gap-4 hover:bg-white/10 active:scale-[0.98] transition-all group">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-2xl shadow-lg shrink-0 group-hover:scale-105 transition-transform">
+            🍟
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-base">Fast-Tap Duel</h3>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-200 font-semibold">30s Race</span>
+            </div>
+            <p class="text-xs text-white/60 mt-0.5">Snatch the treats faster than your partner—dodge the bombs!</p>
+          </div>
+          <span class="text-white/40 text-lg">›</span>
+        </button>
+
+        <button onclick="openGame('draw')" class="w-full text-left glass rounded-3xl p-4 flex items-center gap-4 hover:bg-white/10 active:scale-[0.98] transition-all group">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-2xl shadow-lg shrink-0 group-hover:scale-105 transition-transform">
+            🎨
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-base">Draw & Guess Live</h3>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 font-semibold">Canvas</span>
+            </div>
+            <p class="text-xs text-white/60 mt-0.5">Sketch a secret word in real time before the 60s timer runs out.</p>
+          </div>
+          <span class="text-white/40 text-lg">›</span>
+        </button>
+      </div>
+
+      <!-- Spicy Games Grid -->
+      <div id="grid-spicy" class="hidden space-y-3">
+        <button onclick="openGame('tod')" class="w-full text-left glass rounded-3xl p-4 flex items-center gap-4 hover:bg-rose-500/15 active:scale-[0.98] transition-all group">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500 to-red-700 flex items-center justify-center text-2xl shadow-lg shrink-0 group-hover:scale-105 transition-transform">
+            🌡️
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-base">Heat-Slider Truth or Dare</h3>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-200 font-semibold">4 Levels</span>
+            </div>
+            <p class="text-xs text-white/60 mt-0.5">Dial up the heat from Sweet to Wild. First to 3 wins a voucher.</p>
+          </div>
+          <span class="text-white/40 text-lg">›</span>
+        </button>
+
+        <button onclick="openGame('wheel')" class="w-full text-left glass rounded-3xl p-4 flex items-center gap-4 hover:bg-rose-500/15 active:scale-[0.98] transition-all group">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-fuchsia-600 to-rose-600 flex items-center justify-center text-2xl shadow-lg shrink-0 group-hover:scale-105 transition-transform">
+            🎡
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-base">Mystery Dare Wheel</h3>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-fuchsia-500/25 text-fuchsia-200 font-semibold">Secret</span>
+            </div>
+            <p class="text-xs text-white/60 mt-0.5">Secretly load 3 dares each, spin the wheel & reveal your fate.</p>
+          </div>
+          <span class="text-white/40 text-lg">›</span>
+        </button>
+
+        <button onclick="openGame('scratch')" class="w-full text-left glass rounded-3xl p-4 flex items-center gap-4 hover:bg-rose-500/15 active:scale-[0.98] transition-all group">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-pink-500 to-amber-500 flex items-center justify-center text-2xl shadow-lg shrink-0 group-hover:scale-105 transition-transform">
+            🎟️
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-base">Scratch-Off Love Coupons</h3>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-pink-500/25 text-pink-200 font-semibold">Tactile</span>
+            </div>
+            <p class="text-xs text-white/60 mt-0.5">Send a foil-coated secret favor for your partner to scratch off.</p>
+          </div>
+          <span class="text-white/40 text-lg">›</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: GAME STAGE ==================== -->
+    <section id="view-game" class="hidden flex-1 flex-col animate-pop">
+      <!-- Game Sub-Header -->
+      <div class="flex items-center justify-between mb-3">
+        <button id="btn-back-hub" class="px-3.5 py-2 rounded-xl glass text-xs font-bold flex items-center gap-1.5 hover:bg-white/15 active:scale-95">
+          ← Back to Hub
+        </button>
+        <h2 id="game-stage-title" class="text-sm font-extrabold tracking-wide uppercase text-white/80">Game</h2>
+        <div class="w-20 text-right" id="game-stage-extra"></div>
+      </div>
+
+      <!-- Dynamic Game Container -->
+      <div id="game-container" class="flex-1 flex flex-col"></div>
+    </section>
+
+  </div>
+
+  <!-- ==================== MODAL: PASS THE PHONE HANDOFF ==================== -->
+  <div id="modal-handoff" class="hidden fixed inset-0 z-40 bg-black/85 backdrop-blur-xl flex items-center justify-center p-6">
+    <div class="glass rounded-3xl p-6 max-w-sm w-full text-center animate-pop">
+      <div id="handoff-avatar" class="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-indigo-500 to-rose-500 flex items-center justify-center text-4xl mb-4 shadow-xl">
+        🐰
+      </div>
+      <p class="text-xs font-bold uppercase tracking-widest text-rose-300 mb-1">Pass the Phone</p>
+      <h3 id="handoff-title" class="text-2xl font-extrabold mb-2">Hand it to Sam!</h3>
+      <p id="handoff-sub" class="text-sm text-white/65 mb-6">No peeking! Tap below once you're holding the phone.</p>
+      <button id="btn-handoff-ready" class="w-full py-3.5 rounded-2xl btn-primary font-bold text-base text-white">
+        I'm Ready →
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ONLINE WAITING ROOM ==================== -->
+  <div id="modal-waiting" class="hidden fixed inset-0 z-40 bg-black/85 backdrop-blur-xl flex items-center justify-center p-6">
+    <div class="glass rounded-3xl p-6 max-w-sm w-full text-center animate-pop">
+      <div class="text-4xl mb-3">📡</div>
+      <h3 class="text-xl font-extrabold mb-1">Waiting for Partner...</h3>
+      <p class="text-xs text-white/60 mb-4">Share this 4-letter room code with your partner to connect both phones.</p>
+      <div class="bg-black/40 border border-white/15 rounded-2xl py-4 px-6 mb-4 flex items-center justify-between">
+        <span id="waiting-room-code" class="text-3xl font-mono font-extrabold tracking-[0.3em] text-rose-300">ABCD</span>
+        <button id="btn-copy-code" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-bold hover:bg-white/20">Copy</button>
+      </div>
+      <button id="btn-cancel-waiting" class="w-full py-3 rounded-2xl glass text-xs font-bold text-white/70 hover:text-white">
+        Cancel
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CUSTOM PROMPTS ==================== -->
+  <div id="modal-prompts" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
+    <div class="glass rounded-3xl p-5 max-w-md w-full max-h-[85dvh] flex flex-col animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="text-lg font-extrabold">Custom Prompts</h3>
+          <p class="text-xs text-white/60">Add your own inside jokes, truths, or spicy dares</p>
+        </div>
+        <button id="btn-close-prompts" class="w-8 h-8 rounded-full glass flex items-center justify-center text-sm">✕</button>
+      </div>
+
+      <div class="space-y-3 mb-4">
+        <select id="custom-prompt-type" class="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-sm font-semibold text-white focus:outline-none">
+          <option value="sync">💞 Sync Check (Who's more likely...)</option>
+          <option value="truth">🌡️ Spicy Truth</option>
+          <option value="dare">🔥 Spicy Dare</option>
+        </select>
+        <div class="flex gap-2">
+          <input id="custom-prompt-text" type="text" placeholder="Type your custom prompt..."
+            class="flex-1 rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder-white/35 focus:outline-none focus:border-rose-400" />
+          <button id="btn-add-custom-prompt" class="px-4 py-2.5 rounded-xl btn-primary text-sm font-bold shrink-0">Add</button>
+        </div>
+      </div>
+
+      <div id="custom-prompts-list" class="flex-1 overflow-y-auto space-y-2 no-scrollbar pr-1">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APPLICATION SCRIPT ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. FIREBASE SETUP (Safe fallback if running locally without config)
+    // =========================================================================
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let firebaseReady = false;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'duet-couples-hub';
+
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          return false;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+        firebaseReady = true;
+        return true;
+      } catch (err) {
+        console.warn("Firebase unavailable, local mode active:", err);
+        return false;
+      }
+    }
+    initFirebase();
+
+    // =========================================================================
+    // 2. SOUND SYNTHESIZER & CONFETTI ENGINE
+    // =========================================================================
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function playTone(freq = 440, type = 'sine', duration = 0.12, volume = 0.08) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    const SFX = {
+      tap: () => playTone(520, 'sine', 0.07, 0.06),
+      good: () => { playTone(587, 'triangle', 0.1, 0.08); setTimeout(() => playTone(880, 'triangle', 0.16, 0.08), 80); },
+      bad: () => { playTone(160, 'sawtooth', 0.18, 0.09); setTimeout(() => playTone(110, 'sawtooth', 0.22, 0.09), 90); },
+      win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 'triangle', 0.18, 0.08), i * 90)); },
+      flip: () => playTone(340, 'sine', 0.1, 0.06)
+    };
+
+    // Confetti
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const cCtx = confettiCanvas.getContext('2d');
+    let confettiParticles = [];
+
+    function resizeConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeConfetti);
+    resizeConfetti();
+
+    function launchConfetti(count = 70) {
+      const colors = ['#fb7185', '#6366f1', '#f43f5e', '#fbbf24', '#34d399', '#e879f9'];
+      for (let i = 0; i < count; i++) {
+        confettiParticles.push({
+          x: window.innerWidth / 2 + (Math.random() - 0.5) * 120,
+          y: window.innerHeight * 0.45,
+          vx: (Math.random() - 0.5) * 14,
+          vy: (Math.random() - 1.1) * 14,
+          size: Math.random() * 7 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * 360,
+          vRot: (Math.random() - 0.5) * 12,
+          life: 1
+        });
+      }
+      if (confettiParticles.length <= count) animateConfetti();
+    }
+
+    function animateConfetti() {
+      cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiParticles = confettiParticles.filter(p => p.life > 0);
+      for (const p of confettiParticles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.35;
+        p.rot += p.vRot;
+        p.life -= 0.015;
+        cCtx.save();
+        cCtx.globalAlpha = Math.max(0, p.life);
+        cCtx.translate(p.x, p.y);
+        cCtx.rotate((p.rot * Math.PI) / 180);
+        cCtx.fillStyle = p.color;
+        cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        cCtx.restore();
+      }
+      if (confettiParticles.length > 0) requestAnimationFrame(animateConfetti);
+    }
+
+    function showToast(msg, icon = '✨') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'glass rounded-2xl px-4 py-2.5 text-xs font-bold text-white flex items-center gap-2 shadow-xl animate-pop';
+      el.innerHTML = `<span>${icon}</span><span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 3. CONTENT DECKS
+    // =========================================================================
+    const AVATARS = ['🐻', '🐰', '🦊', '🐱', '🐼', '🦁', '🐸', '🦋', '😈', '🍓', '🌙', '🔥'];
+
+    const SYNC_PROMPTS = [
+      { type: 'who', text: "Who's more likely to say sorry first after a silly argument?" },
+      { type: 'who', text: "Who takes way longer to get ready before going out?" },
+      { type: 'who', text: "Who is the bigger drama queen when they're hungry?" },
+      { type: 'who', text: "Who falls asleep first during movie night?" },
+      { type: 'who', text: "Who is more likely to plan a surprise weekend trip?" },
+      { type: 'ab', text: "Ideal Friday night together?", a: "Cozy takeout & movies 🍕", b: "Dressed up & out late 🍸" },
+      { type: 'ab', text: "Better couple superpower?", a: "Read each other's minds 🧠", b: "Teleport anywhere ✈️" },
+      { type: 'who', text: "Who is more likely to steal the blanket at 3 AM?" },
+      { type: 'ab', text: "Morning vibes together?", a: "Lazy cuddles in bed 🛏️", b: "Coffee & brunch date ☕" },
+      { type: 'who', text: "Who fell in love first?" }
+    ];
+
+    const DRAW_WORDS = [
+      'Pizza', 'Heart', 'Sunset', 'Boba Tea', 'Cat', 'Cactus', 'Airplane',
+      'Ice Cream', 'Headphones', 'Campfire', 'Crown', 'Butterfly', 'Coffee',
+      'Rollercoaster', 'Moon', 'Diamond Ring', 'Pancakes', 'Guitar', 'Ghost', 'Rainbow'
+    ];
+
+    const TOD_DECK = {
+      1: { // Sweet
+        label: 'Sweet 🌸',
+        truths: [
+          "What's a tiny habit of mine that secretly makes you smile?",
+          "What was your very first impression of me?",
+          "Which memory of us would you relive right now if you could?",
+          "What's one thing I do that makes you feel most loved?"
+        ],
+        dares: [
+          "Give me a 10-second genuine compliment without looking away.",
+          "Send me your favorite photo of us right now.",
+          "Do your best impression of me when I'm excited.",
+          "Tell me 3 things you want us to do together this month."
+        ]
+      },
+      2: { // Flirty
+        label: 'Flirty 😏',
+        truths: [
+          "What outfit of mine do you find the most attractive?",
+          "When was the last time you caught yourself staring at me?",
+          "What's your favorite way for me to kiss you?",
+          "Have you ever had a spicy dream about me? Give one detail."
+        ],
+        dares: [
+          "Whisper something flirty in my ear (or send a 5-second voice note).",
+          "Look into my eyes for 15 seconds without laughing.",
+          "Give me a slow kiss on the neck or cheek right now (or blow your best kiss on camera).",
+          "Describe what you'd do if we had a private hotel room tonight."
+        ]
+      },
+      3: { // Spicy
+        label: 'Spicy 🔥',
+        truths: [
+          "What's a turn-on you've been wanting to try with me?",
+          "Where is the riskiest place you've ever thought about kissing me?",
+          "What's the hottest text I've ever sent you?",
+          "Rate my kissing skills out of 10—and tell me how to make it an 11."
+        ],
+        dares: [
+          "Send me a bold, flirty text I'm not allowed to read until later tonight.",
+          "Give me a 60-second shoulder or neck massage with zero talking.",
+          "Tell me in detail what you're wearing—or what you wish I was wearing.",
+          "Let me pick a song and slow-dance super close for 30 seconds."
+        ]
+      },
+      4: { // Wild
+        label: 'Wild 😈',
+        truths: [
+          "What's one fantasy about us you've never told me out loud?",
+          "Do you prefer taking control or letting me take the lead?",
+          "What's the quickest way for me to get you in the mood?",
+          "If you could have me obey any 1 request for 10 minutes, what would it be?"
+        ],
+        dares: [
+          "You owe me a 'No Questions Asked' favor redeemable anytime this week.",
+          "Whisper your wildest idea for our next date night.",
+          "Let me blindfold you (or close your eyes) for 20 seconds while I surprise you with a kiss.",
+          "Speak in your most seductive voice for the next 2 rounds."
+        ]
+      }
+    };
+
+    const WHEEL_CHIPS = [
+      "10-min back massage 💆",
+      "Send a risky voice note 🎙️",
+      "Answer 1 unfiltered question 😈",
+      "Cook or order my fav meal 🍜",
+      "20-second slow kiss 💋",
+      "No-phone cuddle hour 🛋️",
+      "Pick my outfit next date 👗",
+      "Breakfast in bed voucher 🥞"
+    ];
+
+    const COUPON_PRESETS = [
+      { title: "15-Minute Full Body Massage", desc: "Redeemable anytime, zero complaints allowed.", icon: "💆‍♀️" },
+      { title: "One Spicy Favor of Your Choice", desc: "You call the shots tonight. No backing out.", icon: "🔥" },
+      { title: "Late-Night Cravings Run", desc: "I'll grab whatever snack or dessert you're craving.", icon: "🍦" },
+      { title: "Private Movie & Cuddle Night", desc: "You pick the movie, phones stay in another room.", icon: "🎬" },
+      { title: "Skip Any Chore Pass", desc: "Hand this over and I'll handle it with a smile.", icon: "✨" }
+    ];
+
+    // =========================================================================
+    // 4. GLOBAL APPLICATION STATE
+    // =========================================================================
+    const state = {
+      connectionMode: 'local', // 'local' | 'online'
+      roomCode: null,
+      myRole: 'p1', // 'p1' (Host) or 'p2' (Guest)
+      unsubscribeRoom: null,
+      theme: 'chill', // 'chill' | 'spicy'
+      currentGame: null,
+      players: {
+        p1: { name: 'Alex', avatar: '🐻', score: 0 },
+        p2: { name: 'Sam', avatar: '🐰', score: 0 }
+      },
+      customPrompts: {
+        sync: [],
+        truth: [],
+        dare: []
+      },
+      // Active game data (synced in online mode)
+      gameData: {}
+    };
+
+    let selectedAvatar = '🐻';
+    let handoffCallback = null;
+    let activeTimers = [];
+
+    function clearAllTimers() {
+      activeTimers.forEach(t => clearInterval(t));
+      activeTimers = [];
+    }
+
+    // =========================================================================
+    // 5. LOBBY & NAVIGATION LOGIC
+    // =========================================================================
+    const avatarPicker = document.getElementById('avatar-picker');
+    AVATARS.forEach(emoji => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `h-11 rounded-2xl glass flex items-center justify-center text-xl transition-all ${emoji === selectedAvatar ? 'ring-2 ring-rose-400 bg-white/15 scale-105' : 'hover:bg-white/10'}`;
+      btn.textContent = emoji;
+      btn.onclick = () => {
+        SFX.tap();
+        selectedAvatar = emoji;
+        Array.from(avatarPicker.children).forEach(c => c.className = 'h-11 rounded-2xl glass flex items-center justify-center text-xl transition-all hover:bg-white/10');
+        btn.className = 'h-11 rounded-2xl glass flex items-center justify-center text-xl transition-all ring-2 ring-rose-400 bg-white/15 scale-105';
+      };
+      avatarPicker.appendChild(btn);
+    });
+
+    // Lobby Tabs
+    const tabLocal = document.getElementById('tab-local');
+    const tabOnline = document.getElementById('tab-online');
+    const panelLocal = document.getElementById('panel-local');
+    const panelOnline = document.getElementById('panel-online');
+
+    tabLocal.onclick = () => {
+      SFX.tap();
+      tabLocal.className = 'py-2.5 rounded-xl text-xs font-bold transition-all bg-white/15 text-white shadow';
+      tabOnline.className = 'py-2.5 rounded-xl text-xs font-bold transition-all text-white/60 hover:text-white';
+      panelLocal.classList.remove('hidden');
+      panelOnline.classList.add('hidden');
+    };
+
+    tabOnline.onclick = () => {
+      SFX.tap();
+      tabOnline.className = 'py-2.5 rounded-xl text-xs font-bold transition-all bg-white/15 text-white shadow';
+      tabLocal.className = 'py-2.5 rounded-xl text-xs font-bold transition-all text-white/60 hover:text-white';
+      panelOnline.classList.remove('hidden');
+      panelLocal.classList.add('hidden');
+    };
+
+    // Start Local Pass & Play
+    document.getElementById('btn-start-local').onclick = () => {
+      SFX.good();
+      const p1Name = document.getElementById('input-my-name').value.trim() || 'Player 1';
+      const p2Name = document.getElementById('input-partner-name').value.trim() || 'Player 2';
+      const p2Avatar = AVATARS.find(a => a !== selectedAvatar) || '🐰';
+
+      state.connectionMode = 'local';
+      state.myRole = 'p1';
+      state.roomCode = null;
+      state.players = {
+        p1: { name: p1Name, avatar: selectedAvatar, score: 0 },
+        p2: { name: p2Name, avatar: p2Avatar, score: 0 }
+      };
+      enterHub();
+    };
+
+    // Online Room Helpers
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function getRoomRef(code) {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'duet_rooms', code);
+    }
+
+    async function syncRoomUpdate(patch) {
+      if (state.connectionMode !== 'online' || !firebaseReady || !currentUser || !state.roomCode) return;
+      try {
+        await updateDoc(getRoomRef(state.roomCode), patch);
+      } catch (e) {
+        console.error("Sync error:", e);
+      }
+    }
+
+    // Create Online Room
+    document.getElementById('btn-create-room').onclick = async () => {
+      SFX.tap();
+      if (!firebaseReady || !currentUser) {
+        showToast("Cloud sync isn't configured in this preview—try 1 Phone Pass & Play!", "⚠️");
+        return;
+      }
+      const myName = document.getElementById('input-my-name').value.trim() || 'Player 1';
+      const code = generateRoomCode();
+      state.connectionMode = 'online';
+      state.myRole = 'p1';
+      state.roomCode = code;
+      state.players = {
+        p1: { name: myName, avatar: selectedAvatar, score: 0 },
+        p2: { name: 'Waiting...', avatar: '⏳', score: 0 }
+      };
+
+      const initialDoc = {
+        status: 'waiting',
+        theme: 'chill',
+        currentGame: null,
+        players: state.players,
+        customPrompts: state.customPrompts,
+        gameData: {}
+      };
+
+      try {
+        await setDoc(getRoomRef(code), initialDoc);
+        document.getElementById('waiting-room-code').textContent = code;
+        document.getElementById('modal-waiting').classList.remove('hidden');
+        subscribeToRoom(code);
+      } catch (err) {
+        showToast("Could not create room. Please try again.", "❌");
+      }
+    };
+
+    // Join Online Room
+    document.getElementById('btn-join-room').onclick = async () => {
+      SFX.tap();
+      if (!firebaseReady || !currentUser) {
+        showToast("Cloud sync isn't configured in this preview—try 1 Phone Pass & Play!", "⚠️");
+        return;
+      }
+      const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+      if (code.length !== 4) {
+        showToast("Enter a valid 4-character room code.", "⚠️");
+        return;
+      }
+      const myName = document.getElementById('input-my-name').value.trim() || 'Player 2';
+      try {
+        const ref = getRoomRef(code);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          showToast("Room not found. Check the code!", "❌");
+          return;
+        }
+        state.connectionMode = 'online';
+        state.myRole = 'p2';
+        state.roomCode = code;
+        await updateDoc(ref, {
+          status: 'connected',
+          'players.p2': { name: myName, avatar: selectedAvatar, score: 0 }
+        });
+        subscribeToRoom(code);
+        enterHub();
+        showToast("Connected to partner!", "💞");
+      } catch (err) {
+        showToast("Failed to join room.", "❌");
+      }
+    };
+
+    function subscribeToRoom(code) {
+      if (state.unsubscribeRoom) state.unsubscribeRoom();
+      state.unsubscribeRoom = onSnapshot(getRoomRef(code), (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+
+        // Hide waiting modal once partner joins
+        if (data.status === 'connected' && !document.getElementById('modal-waiting').classList.contains('hidden')) {
+          document.getElementById('modal-waiting').classList.add('hidden');
+          enterHub();
+          showToast(`${data.players.p2.name} joined!`, "💞");
+          SFX.good();
+        }
+
+        state.players = data.players || state.players;
+        state.customPrompts = data.customPrompts || state.customPrompts;
+        updateTopBar();
+
+        if (data.theme && data.theme !== state.theme) {
+          setTheme(data.theme, false);
+        }
+
+        const prevGame = state.currentGame;
+        state.gameData = data.gameData || {};
+
+        if (data.currentGame !== prevGame) {
+          if (data.currentGame) {
+            openGame(data.currentGame, false);
+          } else if (prevGame) {
+            backToHub(false);
+          }
+        } else if (state.currentGame) {
+          onGameStateSynced(state.currentGame);
+        }
+      }, (err) => {
+        console.error("Room listener error:", err);
+      });
+    }
+
+    document.getElementById('btn-copy-code').onclick = () => {
+      const code = document.getElementById('waiting-room-code').textContent;
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast("Room code copied!", "📋");
+    };
+
+    document.getElementById('btn-cancel-waiting').onclick = () => {
+      if (state.unsubscribeRoom) state.unsubscribeRoom();
+      document.getElementById('modal-waiting').classList.add('hidden');
+    };
+
+    // =========================================================================
+    // 6. HUB, THEME, HEADER & MODALS
+    // =========================================================================
+    function updateTopBar() {
+      document.getElementById('hdr-p1-avatar').textContent = state.players.p1.avatar;
+      document.getElementById('hdr-p2-avatar').textContent = state.players.p2.avatar;
+      document.getElementById('hdr-p1-name').textContent = state.players.p1.name;
+      document.getElementById('hdr-p2-name').textContent = state.players.p2.name;
+      document.getElementById('hdr-scores').textContent = `${state.players.p1.score} - ${state.players.p2.score}`;
+      const badge = document.getElementById('hdr-room-badge');
+      if (state.connectionMode === 'online' && state.roomCode) {
+        badge.textContent = state.roomCode;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function addScore(playerKey, pts) {
+      state.players[playerKey].score += pts;
+      updateTopBar();
+      if (state.connectionMode === 'online') {
+        syncRoomUpdate({ players: state.players });
+      }
+    }
+
+    function enterHub() {
+      document.getElementById('view-lobby').classList.add('hidden');
+      document.getElementById('view-game').classList.add('hidden');
+      document.getElementById('top-bar').classList.remove('hidden');
+      document.getElementById('top-bar').classList.add('flex');
+      document.getElementById('view-hub').classList.remove('hidden');
+      document.getElementById('view-hub').classList.add('flex');
+      updateTopBar();
+    }
+
+    function backToHub(shouldSync = true) {
+      clearAllTimers();
+      state.currentGame = null;
+      document.getElementById('view-game').classList.add('hidden');
+      document.getElementById('view-hub').classList.remove('hidden');
+      document.getElementById('view-hub').classList.add('flex');
+      if (shouldSync && state.connectionMode === 'online') {
+        syncRoomUpdate({ currentGame: null, gameData: {} });
+      }
+    }
+
+    document.getElementById('btn-back-hub').onclick = () => { SFX.tap(); backToHub(true); };
+
+    document.getElementById('btn-leave-lobby').onclick = () => {
+      SFX.tap();
+      clearAllTimers();
+      if (state.unsubscribeRoom) state.unsubscribeRoom();
+      state.currentGame = null;
+      document.getElementById('top-bar').classList.add('hidden');
+      document.getElementById('view-hub').classList.add('hidden');
+      document.getElementById('view-game').classList.add('hidden');
+      document.getElementById('view-lobby').classList.remove('hidden');
+    };
+
+    document.getElementById('btn-sound-toggle').onclick = (e) => {
+      soundEnabled = !soundEnabled;
+      e.currentTarget.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) SFX.tap();
+    };
+
+    // Theme Switcher
+    function setTheme(mode, shouldSync = true) {
+      state.theme = mode;
+      const pill = document.getElementById('mode-pill');
+      const btnChill = document.getElementById('btn-mode-chill');
+      const btnSpicy = document.getElementById('btn-mode-spicy');
+      const gridChill = document.getElementById('grid-chill');
+      const gridSpicy = document.getElementById('grid-spicy');
+      const title = document.getElementById('hub-section-title');
+      const sub = document.getElementById('hub-section-sub');
+      const badge = document.getElementById('hub-badge');
+
+      if (mode === 'spicy') {
+        document.body.classList.add('spicy-mode');
+        pill.style.transform = 'translateX(100%)';
+        pill.className = 'absolute top-1.5 bottom-1.5 left-1.5 w-[calc(50%-6px)] rounded-2xl bg-gradient-to-r from-rose-600 to-pink-600 transition-all duration-300 shadow-lg';
+        btnChill.classList.replace('text-white', 'text-white/60');
+        btnSpicy.classList.replace('text-white/60', 'text-white');
+        gridChill.classList.add('hidden');
+        gridSpicy.classList.remove('hidden');
+        title.textContent = 'After Dark 🔥';
+        sub.textContent = 'Flirty, bold & spicy games for two';
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-400/30';
+      } else {
+        document.body.classList.remove('spicy-mode');
+        pill.style.transform = 'translateX(0%)';
+        pill.className = 'absolute top-1.5 bottom-1.5 left-1.5 w-[calc(50%-6px)] rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300 shadow-lg';
+        btnSpicy.classList.replace('text-white', 'text-white/60');
+        btnChill.classList.replace('text-white/60', 'text-white');
+        gridSpicy.classList.add('hidden');
+        gridChill.classList.remove('hidden');
+        title.textContent = 'Chill Arcade';
+        sub.textContent = 'Fun, chaotic & cozy games for two';
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30';
+      }
+      if (shouldSync && state.connectionMode === 'online') {
+        syncRoomUpdate({ theme: mode });
+      }
+    }
+
+    document.getElementById('btn-mode-chill').onclick = () => { SFX.tap(); setTheme('chill'); };
+    document.getElementById('btn-mode-spicy').onclick = () => { SFX.tap(); setTheme('spicy'); };
+
+    // Pass-the-Phone Handoff Modal
+    function showHandoff(targetPlayerKey, subtitle, callback) {
+      const p = state.players[targetPlayerKey];
+      document.getElementById('handoff-avatar').textContent = p.avatar;
+      document.getElementById('handoff-title').textContent = `Hand it to ${p.name}!`;
+      document.getElementById('handoff-sub').textContent = subtitle || "No peeking! Tap below once you're holding the phone.";
+      handoffCallback = callback;
+      document.getElementById('modal-handoff').classList.remove('hidden');
+    }
+
+    document.getElementById('btn-handoff-ready').onclick = () => {
+      SFX.tap();
+      document.getElementById('modal-handoff').classList.add('hidden');
+      if (handoffCallback) {
+        const cb = handoffCallback;
+        handoffCallback = null;
+        cb();
+      }
+    };
+
+    // Custom Prompts Modal
+    function renderCustomPromptsList() {
+      const list = document.getElementById('custom-prompts-list');
+      const all = [
+        ...state.customPrompts.sync.map((t, i) => ({ type: 'sync', label: '💞 Sync', text: t, idx: i })),
+        ...state.customPrompts.truth.map((t, i) => ({ type: 'truth', label: '🌡️ Truth', text: t, idx: i })),
+        ...state.customPrompts.dare.map((t, i) => ({ type: 'dare', label: '🔥 Dare', text: t, idx: i }))
+      ];
+      if (all.length === 0) {
+        list.innerHTML = `<p class="text-xs text-center text-white/40 py-6">No custom prompts yet. Add an inside joke above!</p>`;
+        return;
+      }
+      list.innerHTML = all.map(item => `
+        <div class="glass rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+          <div class="min-w-0">
+            <span class="font-bold text-rose-300 mr-1.5">${item.label}</span>
+            <span class="text-white/90">${item.text}</span>
+          </div>
+          <button onclick="deleteCustomPrompt('${item.type}', ${item.idx})" class="text-white/40 hover:text-rose-400 px-1.5">✕</button>
+        </div>
+      `).join('');
+    }
+
+    window.deleteCustomPrompt = (type, idx) => {
+      state.customPrompts[type].splice(idx, 1);
+      renderCustomPromptsList();
+      syncRoomUpdate({ customPrompts: state.customPrompts });
+    };
+
+    document.getElementById('btn-custom-prompts').onclick = () => {
+      SFX.tap();
+      renderCustomPromptsList();
+      document.getElementById('modal-prompts').classList.remove('hidden');
+    };
+    document.getElementById('btn-close-prompts').onclick = () => {
+      document.getElementById('modal-prompts').classList.add('hidden');
+    };
+    document.getElementById('btn-add-custom-prompt').onclick = () => {
+      const type = document.getElementById('custom-prompt-type').value;
+      const input = document.getElementById('custom-prompt-text');
+      const val = input.value.trim();
+      if (!val) return;
+      state.customPrompts[type].push(val);
+      input.value = '';
+      SFX.good();
+      renderCustomPromptsList();
+      syncRoomUpdate({ customPrompts: state.customPrompts });
+      showToast("Custom prompt added!", "✍️");
+    };
+
+    // =========================================================================
+    // 7. GAME ROUTER
+    // =========================================================================
+    const GAME_TITLES = {
+      sync: 'Sync Check 💞',
+      tap: 'Fast-Tap Duel 🍟',
+      draw: 'Draw & Guess 🎨',
+      tod: 'Heat-Slider T or D 🌡️',
+      wheel: 'Mystery Dare Wheel 🎡',
+      scratch: 'Love Coupons 🎟️'
+    };
+
+    window.openGame = function(gameId, shouldSync = true) {
+      SFX.tap();
+      clearAllTimers();
+      state.currentGame = gameId;
+      document.getElementById('view-hub').classList.add('hidden');
+      document.getElementById('view-game').classList.remove('hidden');
+      document.getElementById('view-game').classList.add('flex');
+      document.getElementById('game-stage-title').textContent = GAME_TITLES[gameId] || 'Game';
+      document.getElementById('game-stage-extra').innerHTML = '';
+
+      if (gameId === 'sync') initSyncGame(shouldSync);
+      else if (gameId === 'tap') initTapGame(shouldSync);
+      else if (gameId === 'draw') initDrawGame(shouldSync);
+      else if (gameId === 'tod') initTodGame(shouldSync);
+      else if (gameId === 'wheel') initWheelGame(shouldSync);
+      else if (gameId === 'scratch') initScratchGame(shouldSync);
+    };
+
+    function onGameStateSynced(gameId) {
+      if (gameId === 'sync') renderSyncGame();
+      else if (gameId === 'tap') renderTapOnlineUpdate();
+      else if (gameId === 'draw') renderDrawOnlineUpdate();
+      else if (gameId === 'tod') renderTodGame();
+      else if (gameId === 'wheel') renderWheelGame();
+      else if (gameId === 'scratch') renderScratchGame();
+    }
+
+    // =========================================================================
+    // GAME 1: SYNC CHECK (LOCK-IN & REVEAL)
+    // =========================================================================
+    function getSyncDeck() {
+      const custom = state.customPrompts.sync.map(t => ({ type: 'who', text: t }));
+      return [...custom, ...SYNC_PROMPTS];
+    }
+
+    function initSyncGame(shouldSync) {
+      if (shouldSync || state.connectionMode === 'local') {
+        state.gameData = {
+          round: 0,
+          matches: 0,
+          totalRevealed: 0,
+          promptIdx: Math.floor(Math.random() * getSyncDeck().length),
+          p1Choice: null,
+          p2Choice: null,
+          localTurn: 'p1',
+          revealed: false
+        };
+        if (state.connectionMode === 'online') {
+          syncRoomUpdate({ currentGame: 'sync', gameData: state.gameData });
+        }
+      }
+      renderSyncGame();
+    }
+
+    function renderSyncGame() {
+      const container = document.getElementById('game-container');
+      const gd = state.gameData;
+      const deck = getSyncDeck();
+      const prompt = deck[gd.promptIdx % deck.length];
+      const syncPct = gd.totalRevealed > 0 ? Math.round((gd.matches / gd.totalRevealed) * 100) : 100;
+
+      const optA = prompt.type === 'who' ? `${state.players.p1.avatar} ${state.players.p1.name}` : prompt.a;
+      const optB = prompt.type === 'who' ? `${state.players.p2.avatar} ${state.players.p2.name}` : prompt.b;
+
+      const activePicker = state.connectionMode === 'local' ? gd.localTurn : state.myRole;
+      const myLocked = activePicker === 'p1' ? gd.p1Choice !== null : gd.p2Choice !== null;
+      const bothLocked = gd.p1Choice !== null && gd.p2Choice !== null;
+
+      document.getElementById('game-stage-extra').innerHTML = `
+        <span class="text-xs font-extrabold text-indigo-300">Sync: ${syncPct}%</span>
+      `;
+
+      let bodyHtml = '';
+      if (bothLocked) {
+        const matched = gd.p1Choice === gd.p2Choice;
+        bodyHtml = `
+          <div class="glass rounded-3xl p-5 text-center space-y-4 animate-pop">
+            <div class="text-4xl">${matched ? '💞' : '😂'}</div>
+            <h3 class="text-xl font-extrabold ${matched ? 'text-emerald-300' : 'text-amber-300'}">
+              ${matched ? "Perfect Sync! (+1 Each)" : "Total Opposites!"}
+            </h3>
+            <div class="grid grid-cols-2 gap-3 text-left">
+              <div class="bg-black/30 rounded-2xl p-3 border border-white/10">
+                <div class="text-[11px] text-white/50 mb-1">${state.players.p1.avatar} ${state.players.p1.name} picked</div>
+                <div class="text-sm font-bold">${gd.p1Choice === 'A' ? optA : optB}</div>
+              </div>
+              <div class="bg-black/30 rounded-2xl p-3 border border-white/10">
+                <div class="text-[11px] text-white/50 mb-1">${state.players.p2.avatar} ${state.players.p2.name} picked</div>
+                <div class="text-sm font-bold">${gd.p2Choice === 'A' ? optA : optB}</div>
+              </div>
+            </div>
+            <button id="btn-sync-next" class="w-full py-3.5 rounded-2xl btn-primary font-bold text-sm">
+              Next Question →
+            </button>
+          </div>
+        `;
+      } else if (state.connectionMode === 'online' && myLocked) {
+        bodyHtml = `
+          <div class="glass rounded-3xl p-6 text-center space-y-3">
+            <div class="text-3xl animate-bounce">🔒</div>
+            <h3 class="text-lg font-bold">Choice Locked In!</h3>
+            <p class="text-xs text-white/60">Waiting for your partner to lock in their answer...</p>
+          </div>
+        `;
+      } else {
+        const pickerName = state.players[activePicker].name;
+        bodyHtml = `
+          <div class="space-y-3">
+            <p class="text-center text-xs font-bold uppercase tracking-wider text-indigo-300">
+              ${state.connectionMode === 'local' ? `${pickerName}'s Secret Pick` : 'Tap your secret answer'}
+            </p>
+            <button onclick="pickSync('A')" class="w-full py-4 px-5 rounded-2xl glass hover:bg-indigo-500/20 border-indigo-400/30 font-bold text-base active:scale-[0.98] transition-all">
+              ${optA}
+            </button>
+            <button onclick="pickSync('B')" class="w-full py-4 px-5 rounded-2xl glass hover:bg-rose-500/20 border-rose-400/30 font-bold text-base active:scale-[0.98] transition-all">
+              ${optB}
+            </button>
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="flex-1 flex flex-col justify-center gap-5">
+          <div class="glass rounded-3xl p-6 text-center relative overflow-hidden">
+            <span class="inline-block px-3 py-1 rounded-full bg-white/10 text-[11px] font-bold text-white/70 mb-3">
+              Round ${gd.round + 1}
+            </span>
+            <h3 class="text-xl font-extrabold leading-snug">${prompt.text}</h3>
+          </div>
+          ${bodyHtml}
+        </div>
+      `;
+
+      const nextBtn = document.getElementById('btn-sync-next');
+      if (nextBtn) {
+        nextBtn.onclick = () => {
+          SFX.tap();
+          const nextIdx = (gd.promptIdx + 1) % deck.length;
+          state.gameData = {
+            ...gd,
+            round: gd.round + 1,
+            promptIdx: nextIdx,
+            p1Choice: null,
+            p2Choice: null,
+            localTurn: 'p1',
+            revealed: false
+          };
+          if (state.connectionMode === 'online') syncRoomUpdate({ gameData: state.gameData });
+          renderSyncGame();
+        };
+      }
+    }
+
+    window.pickSync = function(choice) {
+      SFX.tap();
+      const gd = state.gameData;
+      if (state.connectionMode === 'local') {
+        if (gd.localTurn === 'p1') {
+          gd.p1Choice = choice;
+          gd.localTurn = 'p2';
+          showHandoff('p2', "Your turn to secretly pick! Don't peek.", () => renderSyncGame());
+        } else {
+          gd.p2Choice = choice;
+          gd.totalRevealed += 1;
+          if (gd.p1Choice === gd.p2Choice) {
+            gd.matches += 1;
+            addScore('p1', 1);
+            addScore('p2', 1);
+            SFX.win();
+            launchConfetti(60);
+          } else {
+            SFX.flip();
+          }
+          renderSyncGame();
+        }
+      } else {
+        if (state.myRole === 'p1') gd.p1Choice = choice;
+        else gd.p2Choice = choice;
+
+        if (gd.p1Choice !== null && gd.p2Choice !== null && !gd.revealed) {
+          gd.revealed = true;
+          gd.totalRevealed += 1;
+          if (gd.p1Choice === gd.p2Choice) {
+            gd.matches += 1;
+            addScore('p1', 1);
+            addScore('p2', 1);
+            SFX.win();
+            launchConfetti(60);
+          }
+        }
+        syncRoomUpdate({ gameData: gd });
+        renderSyncGame();
+      }
+    };
+
+    // =========================================================================
+    // GAME 2: FAST-TAP DUEL (SNATCH THE TREATS)
+    // =========================================================================
+    const TAP_ITEMS = [
+      { emoji: '🍕', pts: 1, bad: false },
+      { emoji: '🍟', pts: 1, bad: false },
+      { emoji: '🍩', pts: 1, bad: false },
+      { emoji: '🍓', pts: 2, bad: false },
+      { emoji: '🧋', pts: 2, bad: false },
+      { emoji: '💣', pts: -2, bad: true },
+      { emoji: '🌶️', pts: -2, bad: true }
+    ];
+
+    function initTapGame(shouldSync) {
+      if (shouldSync || state.connectionMode === 'local') {
+        state.gameData = {
+          phase: 'ready', // 'ready' | 'playing' | 'handoff' | 'done'
+          activePlayer: 'p1', // used in local mode
+          p1Score: 0,
+          p2Score: 0,
+          timeLeft: 25,
+          cells: Array(9).fill(null)
+        };
+        if (state.connectionMode === 'online') {
+          syncRoomUpdate({ currentGame: 'tap', gameData: state.gameData });
+        }
+      }
+      renderTapUI();
+    }
+
+    function renderTapUI() {
+      const container = document.getElementById('game-container');
+      const gd = state.gameData;
+
+      if (gd.phase === 'ready') {
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col justify-center items-center text-center gap-5">
+            <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-4xl shadow-xl">🍟</div>
+            <div>
+              <h3 class="text-2xl font-extrabold mb-1">Snatch the Treats!</h3>
+              <p class="text-xs text-white/65 max-w-xs mx-auto">
+                Tap 🍕🍟🍩 (+1) and 🍓🧋 (+2) as fast as you can. Avoid 💣🌶️ (-2)!
+              </p>
+            </div>
+            <button id="btn-tap-start" class="w-full max-w-xs py-4 rounded-2xl btn-primary font-bold text-base">
+              Start 25s Duel!
+            </button>
+          </div>
+        `;
+        document.getElementById('btn-tap-start').onclick = () => startTapRound();
+        return;
+      }
+
+      if (gd.phase === 'done') {
+        const winner = gd.p1Score > gd.p2Score ? state.players.p1.name : gd.p2Score > gd.p1Score ? state.players.p2.name : "It's a Tie!";
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col justify-center items-center text-center gap-5 animate-pop">
+            <div class="text-5xl">🏆</div>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-widest text-amber-300">Round Complete</p>
+              <h3 class="text-2xl font-extrabold mt-1">${winner === "It's a Tie!" ? winner : `${winner} Wins!`}</h3>
+            </div>
+            <div class="grid grid-cols-2 gap-3 w-full">
+              <div class="glass rounded-2xl p-4">
+                <div class="text-2xl mb-1">${state.players.p1.avatar}</div>
+                <div class="text-xs text-white/60">${state.players.p1.name}</div>
+                <div class="text-2xl font-extrabold text-amber-300">${gd.p1Score}</div>
+              </div>
+              <div class="glass rounded-2xl p-4">
+                <div class="text-2xl mb-1">${state.players.p2.avatar}</div>
+                <div class="text-xs text-white/60">${state.players.p2.name}</div>
+                <div class="text-2xl font-extrabold text-rose-300">${gd.p2Score}</div>
+              </div>
+            </div>
+            <button onclick="openGame('tap')" class="w-full py-3.5 rounded-2xl btn-primary font-bold">Play Again</button>
+          </div>
+        `;
+        return;
+      }
+
+      // Playing Grid
+      container.innerHTML = `
+        <div id="tap-board-wrap" class="flex-1 flex flex-col justify-between gap-4">
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="glass rounded-2xl py-2 px-3">
+              <div class="text-[10px] text-white/60 truncate">${state.players.p1.avatar} ${state.players.p1.name}</div>
+              <div id="tap-p1-score" class="text-xl font-extrabold text-amber-300">${gd.p1Score}</div>
+            </div>
+            <div class="glass rounded-2xl py-2 px-3 border-amber-400/30">
+              <div class="text-[10px] text-white/60">TIME</div>
+              <div id="tap-timer" class="text-xl font-extrabold text-white">${gd.timeLeft}s</div>
+            </div>
+            <div class="glass rounded-2xl py-2 px-3">
+              <div class="text-[10px] text-white/60 truncate">${state.players.p2.avatar} ${state.players.p2.name}</div>
+              <div id="tap-p2-score" class="text-xl font-extrabold text-rose-300">${gd.p2Score}</div>
+            </div>
+          </div>
+
+          ${state.connectionMode === 'local' ? `<p class="text-center text-xs font-bold text-amber-300">Now Playing: ${state.players[gd.activePlayer].avatar} ${state.players[gd.activePlayer].name}</p>` : ''}
+
+          <div id="tap-grid" class="grid grid-cols-3 gap-3 aspect-square w-full max-w-[340px] mx-auto my-auto">
+            ${Array.from({ length: 9 }).map((_, i) => `
+              <button data-idx="${i}" onclick="hitTapCell(${i}, this)"
+                class="relative glass rounded-3xl flex items-center justify-center text-4xl active:scale-90 transition-transform select-none overflow-visible">
+                <span class="cell-emoji"></span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      updateTapGridDOM();
+    }
+
+    function startTapRound() {
+      SFX.good();
+      clearAllTimers();
+      const gd = state.gameData;
+      gd.phase = 'playing';
+      gd.timeLeft = 25;
+      gd.cells = Array(9).fill(null);
+      if (state.connectionMode === 'online') syncRoomUpdate({ gameData: gd });
+      renderTapUI();
+
+      // Only host (or local) runs spawner & timer
+      if (state.connectionMode === 'local' || state.myRole === 'p1') {
+        const spawnTimer = setInterval(() => {
+          if (state.currentGame !== 'tap' || state.gameData.phase !== 'playing') return;
+          const cells = Array(9).fill(null);
+          const count = Math.random() > 0.4 ? 2 : 3;
+          for (let c = 0; c < count; c++) {
+            const idx = Math.floor(Math.random() * 9);
+            cells[idx] = TAP_ITEMS[Math.floor(Math.random() * TAP_ITEMS.length)];
+          }
+          state.gameData.cells = cells;
+          updateTapGridDOM();
+          if (state.connectionMode === 'online') syncRoomUpdate({ 'gameData.cells': cells });
+        }, 780);
+
+        const clockTimer = setInterval(() => {
+          if (state.currentGame !== 'tap' || state.gameData.phase !== 'playing') return;
+          state.gameData.timeLeft -= 1;
+          const tEl = document.getElementById('tap-timer');
+          if (tEl) tEl.textContent = `${state.gameData.timeLeft}s`;
+
+          if (state.gameData.timeLeft <= 0) {
+            clearAllTimers();
+            if (state.connectionMode === 'local' && state.gameData.activePlayer === 'p1') {
+              state.gameData.activePlayer = 'p2';
+              state.gameData.cells = Array(9).fill(null);
+              showHandoff('p2', `Beat ${state.players.p1.name}'s score of ${state.gameData.p1Score}!`, () => startTapRound());
+            } else {
+              state.gameData.phase = 'done';
+              if (state.gameData.p1Score > state.gameData.p2Score) addScore('p1', 1);
+              else if (state.gameData.p2Score > state.gameData.p1Score) addScore('p2', 1);
+              SFX.win();
+              launchConfetti(80);
+              if (state.connectionMode === 'online') syncRoomUpdate({ gameData: state.gameData });
+              renderTapUI();
+            }
+          } else if (state.connectionMode === 'online') {
+            syncRoomUpdate({ 'gameData.timeLeft': state.gameData.timeLeft });
+          }
+        }, 1000);
+
+        activeTimers.push(spawnTimer, clockTimer);
+      }
+    }
+
+    function updateTapGridDOM() {
+      const grid = document.getElementById('tap-grid');
+      if (!grid) return;
+      const cells = state.gameData.cells || [];
+      Array.from(grid.children).forEach((btn, i) => {
+        const item = cells[i];
+        btn.querySelector('.cell-emoji').textContent = item ? item.emoji : '';
+        if (item) {
+          btn.classList.add('bg-white/10');
+        } else {
+          btn.classList.remove('bg-white/10');
+        }
+      });
+      const s1 = document.getElementById('tap-p1-score');
+      const s2 = document.getElementById('tap-p2-score');
+      const tEl = document.getElementById('tap-timer');
+      if (s1) s1.textContent = state.gameData.p1Score;
+      if (s2) s2.textContent = state.gameData.p2Score;
+      if (tEl) tEl.textContent = `${state.gameData.timeLeft}s`;
+    }
+
+    function renderTapOnlineUpdate() {
+      if (state.gameData.phase === 'playing' && !document.getElementById('tap-grid')) {
+        renderTapUI();
+      } else if (state.gameData.phase === 'done') {
+        renderTapUI();
+      } else {
+        updateTapGridDOM();
+      }
+    }
+
+    window.hitTapCell = function(idx, btnEl) {
+      const item = state.gameData.cells[idx];
+      if (!item) return;
+
+      // Consume item immediately
+      state.gameData.cells[idx] = null;
+      const scorer = state.connectionMode === 'local' ? state.gameData.activePlayer : state.myRole;
+      if (scorer === 'p1') state.gameData.p1Score = Math.max(0, state.gameData.p1Score + item.pts);
+      else state.gameData.p2Score = Math.max(0, state.gameData.p2Score + item.pts);
+
+      // Floating score popup
+      const pop = document.createElement('span');
+      pop.className = `float-score text-lg ${item.bad ? 'text-rose-400' : 'text-emerald-300'}`;
+      pop.textContent = item.pts > 0 ? `+${item.pts}` : `${item.pts}`;
+      btnEl.appendChild(pop);
+      setTimeout(() => pop.remove(), 700);
+
+      if (item.bad) {
+        SFX.bad();
+        const wrap = document.getElementById('tap-board-wrap');
+        if (wrap) {
+          wrap.classList.remove('animate-shake');
+          void wrap.offsetWidth;
+          wrap.classList.add('animate-shake');
+        }
+      } else {
+        SFX.good();
+      }
+
+      updateTapGridDOM();
+      if (state.connectionMode === 'online') {
+        syncRoomUpdate({
+          'gameData.cells': state.gameData.cells,
+          'gameData.p1Score': state.gameData.p1Score,
+          'gameData.p2Score': state.gameData.p2Score
+        });
+      }
+    };
+
+    // =========================================================================
+    // GAME 3: DRAW & GUESS LIVE
+    // =========================================================================
+    let drawStrokes = [];
+    let isDrawing = false;
+    let drawColor = '#f43f5e';
+    let drawSize = 5;
+
+    function initDrawGame(shouldSync) {
+      drawStrokes = [];
+      if (shouldSync || state.connectionMode === 'local') {
+        state.gameData = {
+          drawer: 'p1',
+          word: DRAW_WORDS[Math.floor(Math.random() * DRAW_WORDS.length)],
+          phase: 'drawing', // 'drawing' | 'local-guessing' | 'won' | 'timeout'
+          timeLeft: 60,
+          strokesJson: '[]',
+          guesses: []
+        };
+        if (state.connectionMode === 'online') {
+          syncRoomUpdate({ currentGame: 'draw', gameData: state.gameData });
+        }
+      }
+      renderDrawUI();
+      startDrawTimer();
+    }
+
+    function startDrawTimer() {
+      clearAllTimers();
+      if (state.connectionMode === 'local' || state.myRole === state.gameData.drawer) {
+        const t = setInterval(() => {
+          if (state.currentGame !== 'draw' || (state.gameData.phase !== 'drawing' && state.gameData.phase !== 'local-guessing')) return;
+          state.gameData.timeLeft -= 1;
+          const el = document.getElementById('draw-timer');
+          if (el) el.textContent = `${state.gameData.timeLeft}s`;
+          if (state.gameData.timeLeft <= 0) {
+            clearAllTimers();
+            state.gameData.phase = 'timeout';
+            SFX.bad();
+            if (state.connectionMode === 'online') syncRoomUpdate({ 'gameData.phase': 'timeout' });
+            renderDrawUI();
+          }
+        }, 1000);
+        activeTimers.push(t);
+      }
+    }
+
+    function renderDrawUI() {
+      const container = document.getElementById('game-container');
+      const gd = state.gameData;
+      const isDrawer = state.connectionMode === 'local' ? gd.phase === 'drawing' : state.myRole === gd.drawer;
+
+      if (gd.phase === 'won' || gd.phase === 'timeout') {
+        const won = gd.phase === 'won';
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col justify-center items-center text-center gap-4 animate-pop">
+            <div class="text-5xl">${won ? '🎉' : '⏰'}</div>
+            <h3 class="text-2xl font-extrabold">${won ? 'Correct Guess!' : "Time's Up!"}</h3>
+            <p class="text-sm text-white/70">The secret word was <strong class="text-emerald-300 text-base">${gd.word}</strong></p>
+            <button id="btn-draw-next" class="w-full max-w-xs py-3.5 rounded-2xl btn-primary font-bold">Swap Roles & Play Again</button>
+          </div>
+        `;
+        document.getElementById('btn-draw-next').onclick = () => {
+          const nextDrawer = gd.drawer === 'p1' ? 'p2' : 'p1';
+          state.gameData = {
+            drawer: nextDrawer,
+            word: DRAW_WORDS[Math.floor(Math.random() * DRAW_WORDS.length)],
+            phase: 'drawing',
+            timeLeft: 60,
+            strokesJson: '[]',
+            guesses: []
+          };
+          drawStrokes = [];
+          if (state.connectionMode === 'online') syncRoomUpdate({ gameData: state.gameData });
+          renderDrawUI();
+          startDrawTimer();
+        };
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="flex-1 flex flex-col gap-3">
+          <!-- Top Info Bar -->
+          <div class="glass rounded-2xl px-4 py-2.5 flex items-center justify-between">
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-white/50">${isDrawer ? 'Draw this word' : 'Guess the drawing'}</div>
+              <div class="text-base font-extrabold text-emerald-300">${isDrawer ? gd.word : gd.word.replace(/[a-zA-Z]/g, '_ ')}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              ${isDrawer ? `<button id="btn-reroll-word" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold">🎲 Reroll</button>` : ''}
+              <span id="draw-timer" class="px-2.5 py-1.5 rounded-xl bg-black/30 font-mono text-xs font-extrabold">${gd.timeLeft}s</span>
+            </div>
+          </div>
+
+          <!-- Canvas -->
+          <div class="relative rounded-3xl overflow-hidden bg-slate-950 border border-white/15 w-full aspect-[4/3] touch-none">
+            <canvas id="draw-canvas" class="w-full h-full block"></canvas>
+          </div>
+
+          ${isDrawer ? `
+            <!-- Drawer Controls -->
+            <div class="glass rounded-2xl p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  ${['#f43f5e', '#fbbf24', '#34d399', '#60a5fa', '#ffffff', '#a855f7'].map(c => `
+                    <button onclick="setDrawColor('${c}')" style="background:${c}" class="w-7 h-7 rounded-full border-2 ${drawColor === c ? 'border-white scale-110' : 'border-transparent'}"></button>
+                  `).join('')}
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="undoDraw()" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold">↩️</button>
+                  <button onclick="clearDraw()" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold">🗑️</button>
+                </div>
+              </div>
+              ${state.connectionMode === 'local' ? `
+                <button id="btn-pass-to-guesser" class="w-full py-3 rounded-xl btn-primary text-xs font-bold">
+                  Done Drawing — Pass to ${state.players[gd.drawer === 'p1' ? 'p2' : 'p1'].name} to Guess →
+                </button>
+              ` : ''}
+            </div>
+          ` : `
+            <!-- Guesser Controls -->
+            <div class="glass rounded-2xl p-3 space-y-2">
+              <div id="draw-guesses-list" class="max-h-16 overflow-y-auto flex flex-wrap gap-1.5 no-scrollbar">
+                ${(gd.guesses || []).map(g => `<span class="px-2.5 py-1 rounded-full bg-white/10 text-xs">${g}</span>`).join('')}
+              </div>
+              <form id="form-draw-guess" class="flex gap-2">
+                <input id="input-draw-guess" type="text" placeholder="Type your guess..." autocomplete="off"
+                  class="flex-1 rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
+                <button type="submit" class="px-4 py-2.5 rounded-xl btn-primary text-xs font-bold">Guess</button>
+              </form>
+            </div>
+          `}
+        </div>
+      `;
+
+      setupDrawCanvas(isDrawer);
+
+      const reroll = document.getElementById('btn-reroll-word');
+      if (reroll) {
+        reroll.onclick = () => {
+          SFX.tap();
+          gd.word = DRAW_WORDS[Math.floor(Math.random() * DRAW_WORDS.length)];
+          if (state.connectionMode === 'online') syncRoomUpdate({ 'gameData.word': gd.word });
+          renderDrawUI();
+        };
+      }
+
+      const passBtn = document.getElementById('btn-pass-to-guesser');
+      if (passBtn) {
+        passBtn.onclick = () => {
+          SFX.tap();
+          gd.strokesJson = JSON.stringify(drawStrokes);
+          gd.phase = 'local-guessing';
+          const guesser = gd.drawer === 'p1' ? 'p2' : 'p1';
+          showHandoff(guesser, "Look at the drawing and guess the secret word!", () => renderDrawUI());
+        };
+      }
+
+      const guessForm = document.getElementById('form-draw-guess');
+      if (guessForm) {
+        guessForm.onsubmit = (e) => {
+          e.preventDefault();
+          const input = document.getElementById('input-draw-guess');
+          const val = input.value.trim();
+          if (!val) return;
+          input.value = '';
+          if (val.toLowerCase() === gd.word.toLowerCase()) {
+            clearAllTimers();
+            gd.phase = 'won';
+            addScore('p1', 1);
+            addScore('p2', 1);
+            SFX.win();
+            launchConfetti(70);
+            if (state.connectionMode === 'online') syncRoomUpdate({ 'gameData.phase': 'won' });
+            renderDrawUI();
+          } else {
+            SFX.bad();
+            gd.guesses = [...(gd.guesses || []), val];
+            if (state.connectionMode === 'online') syncRoomUpdate({ 'gameData.guesses': gd.guesses });
+            const list = document.getElementById('draw-guesses-list');
+            if (list) list.innerHTML = gd.guesses.map(g => `<span class="px-2.5 py-1 rounded-full bg-white/10 text-xs">${g}</span>`).join('');
+          }
+        };
+      }
+    }
+
+    function setupDrawCanvas(canDraw) {
+      const canvas = document.getElementById('draw-canvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * window.devicePixelRatio;
+      canvas.height = rect.height * window.devicePixelRatio;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      try {
+        drawStrokes = JSON.parse(state.gameData.strokesJson || '[]');
+      } catch { drawStrokes = []; }
+      redrawCanvas(ctx, rect.width, rect.height);
+
+      if (!canDraw) return;
+
+      let currentStroke = null;
+      const getPos = (e) => {
+        const r = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: (clientX - r.left) / r.width, y: (clientY - r.top) / r.height };
+      };
+
+      const start = (e) => {
+        e.preventDefault();
+        isDrawing = true;
+        const p = getPos(e);
+        currentStroke = { color: drawColor, size: drawSize, pts: [p] };
+        drawStrokes.push(currentStroke);
+      };
+      const move = (e) => {
+        if (!isDrawing || !currentStroke) return;
+        e.preventDefault();
+        currentStroke.pts.push(getPos(e));
+        redrawCanvas(ctx, rect.width, rect.height);
+      };
+      const end = () => {
+        if (!isDrawing) return;
+        isDrawing = false;
+        state.gameData.strokesJson = JSON.stringify(drawStrokes);
+        if (state.connectionMode === 'online') {
+          syncRoomUpdate({ 'gameData.strokesJson': state.gameData.strokesJson });
+        }
+      };
+
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      canvas.addEventListener('touchend', end);
+    }
+
+    function redrawCanvas(ctx, w, h) {
+      ctx.clearRect(0, 0, w, h);
+      for (const s of drawStrokes) {
+        if (!s.pts || s.pts.length === 0) continue;
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.size;
+        ctx.beginPath();
+        ctx.moveTo(s.pts[0].x * w, s.pts[0].y * h);
+        for (let i = 1; i < s.pts.length; i++) {
+          ctx.lineTo(s.pts[i].x * w, s.pts[i].y * h);
+        }
+        ctx.stroke();
+      }
+    }
+
+    function renderDrawOnlineUpdate() {
+      const gd = state.gameData;
+      if (gd.phase === 'won' || gd.phase === 'timeout') {
+        renderDrawUI();
+        return;
+      }
+      const canvas = document.getElementById('draw-canvas');
+      if (canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const ctx = canvas.getContext('2d');
+        try { drawStrokes = JSON.parse(gd.strokesJson || '[]'); } catch {}
+        redrawCanvas(ctx, rect.width, rect.height);
+      }
+      const list = document.getElementById('draw-guesses-list');
+      if (list) list.innerHTML = (gd.guesses || []).map(g => `<span class="px-2.5 py-1 rounded-full bg-white/10 text-xs">${g}</span>`).join('');
+    }
+
+    window.setDrawColor = (c) => { drawColor = c; renderDrawUI(); };
+    window.undoDraw = () => {
+      drawStrokes.pop();
+      state.gameData.strokesJson = JSON.stringify(drawStrokes);
+      if (state.connectionMode === 'online') syncRoomUpdate({ 'gameData.strokesJson': state.gameData.strokesJson });
+      renderDrawUI();
+    };
+    window.clearDraw = () => {
+      drawStrokes = [];
+      state.gameData.strokesJson = '[]';
+      if (state.connectionMode === 'online') syncRoomUpdate({ 'gameData.strokesJson': '[]' });
+      renderDrawUI();
+    };
+
+    // =========================================================================
+    // GAME 4: HEAT-SLIDER TRUTH OR DARE (SPICY)
+    // =========================================================================
+    function initTodGame(shouldSync) {
+      if (shouldSync || state.connectionMode === 'local') {
+        state.gameData = {
+          turn: 'p1',
+          heat: 2,
+          flipped: false,
+          cardType: null,
+          prompt: '',
+          p1Pts: 0,
+          p2Pts: 0,
+          voucherWinner: null
+        };
+        if (state.connectionMode === 'online') {
+          syncRoomUpdate({ currentGame: 'tod', gameData: state.gameData });
+        }
+      }
+      renderTodGame();
+    }
+
+    function renderTodGame() {
+      const container = document.getElementById('game-container');
+      const gd = state.gameData;
+      const activeP = state.players[gd.turn];
+      const heatInfo = TOD_DECK[gd.heat];
+      const isMyTurn = state.connectionMode === 'local' || state.myRole === gd.turn;
+
+      container.innerHTML = `
+        <div class="flex-1 flex flex-col justify-between gap-4">
+          ${gd.voucherWinner ? `
+            <div class="rounded-2xl bg-gradient-to-r from-rose-600 to-amber-500 p-3.5 text-center shadow-lg animate-pop">
+              <div class="text-xs font-extrabold uppercase tracking-wider">🎟️ Custom Dare Voucher Unlocked!</div>
+              <div class="text-sm font-bold mt-0.5">${state.players[gd.voucherWinner].name} reached 3 points & gets to assign any dare!</div>
+            </div>
+          ` : ''}
+
+          <!-- Round Score & Heat Slider -->
+          <div class="glass rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span>${state.players.p1.avatar} ${state.players.p1.name}: <strong class="text-rose-300">${gd.p1Pts}/3</strong></span>
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200">${heatInfo.label}</span>
+              <span>${state.players.p2.avatar} ${state.players.p2.name}: <strong class="text-rose-300">${gd.p2Pts}/3</strong></span>
+            </div>
+            <input id="tod-heat-slider" type="range" min="1" max="4" value="${gd.heat}" class="heat-slider" ${gd.flipped ? 'disabled' : ''} />
+            <div class="flex justify-between text-[10px] text-white/50 font-semibold px-1">
+              <span>Sweet</span><span>Flirty</span><span>Spicy</span><span>Wild</span>
+            </div>
+          </div>
+
+          <!-- 3D Flip Card -->
+          <div class="perspective-1000 flex-1 min-h-[230px]">
+            <div class="flip-card-inner ${gd.flipped ? 'flipped' : ''}">
+              <!-- Front Face -->
+              <div class="flip-card-face glass rounded-3xl p-6 flex flex-col items-center justify-center text-center gap-4 border-rose-400/25">
+                <div class="text-4xl">${activeP.avatar}</div>
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-widest text-rose-300">Current Turn</p>
+                  <h3 class="text-2xl font-extrabold mt-0.5">${activeP.name}'s Choice</h3>
+                </div>
+                ${isMyTurn ? `
+                  <div class="grid grid-cols-2 gap-3 w-full mt-2">
+                    <button onclick="pickTod('truth')" class="py-4 rounded-2xl glass hover:bg-indigo-500/25 border-indigo-400/30 font-extrabold text-base active:scale-95">
+                      💬 Truth
+                    </button>
+                    <button onclick="pickTod('dare')" class="py-4 rounded-2xl btn-primary font-extrabold text-base active:scale-95">
+                      🔥 Dare
+                    </button>
+                  </div>
+                ` : `<p class="text-xs text-white/50">Waiting for ${activeP.name} to pick Truth or Dare...</p>`}
+              </div>
+
+              <!-- Back Face -->
+              <div class="flip-card-face flip-card-back glass rounded-3xl p-6 flex flex-col items-center justify-between text-center border-rose-500/40 bg-gradient-to-b from-rose-950/60 to-black/60">
+                <span class="px-3 py-1 rounded-full bg-rose-500/30 text-rose-200 text-xs font-extrabold uppercase tracking-wider">
+                  ${gd.cardType === 'truth' ? '💬 Truth' : '🔥 Dare'} • ${heatInfo.label}
+                </span>
+                <p class="text-lg font-extrabold leading-snug my-auto py-3">${gd.prompt}</p>
+                <div class="grid grid-cols-2 gap-2.5 w-full">
+                  <button onclick="resolveTod(true)" class="py-3.5 rounded-2xl bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-bold text-xs active:scale-95">
+                    ✅ Done (+1 pt)
+                  </button>
+                  <button onclick="resolveTod(false)" class="py-3.5 rounded-2xl bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold text-xs active:scale-95">
+                    🐔 Chicken Out
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const slider = document.getElementById('tod-heat-slider');
+      if (slider) {
+        slider.oninput = (e) => {
+          gd.heat = parseInt(e.target.value, 10);
+          SFX.tap();
+          if (state.connectionMode === 'online') syncRoomUpdate({ 'gameData.heat': gd.heat });
+          renderTodGame();
+        };
+      }
+    }
+
+    window.pickTod = function(type) {
+      SFX.flip();
+      const gd = state.gameData;
+      const basePool = type === 'truth' ? TOD_DECK[gd.heat].truths : TOD_DECK[gd.heat].dares;
+      const customPool = type === 'truth' ? state.customPrompts.truth : state.customPrompts.dare;
+      const pool = [...customPool, ...basePool];
+      gd.cardType = type;
+      gd.prompt = pool[Math.floor(Math.random() * pool.length)];
+      gd.flipped = true;
+      if (state.connectionMode === 'online') syncRoomUpdate({ gameData: gd });
+      renderTodGame();
+    };
+
+    window.resolveTod = function(completed) {
+      const gd = state.gameData;
+      const other = gd.turn === 'p1' ? 'p2' : 'p1';
+      const pointReceiver = completed ? gd.turn : other;
+
+      if (pointReceiver === 'p1') gd.p1Pts += 1;
+      else gd.p2Pts += 1;
+      addScore(pointReceiver, 1);
+
+      if (completed) SFX.good();
+      else SFX.bad();
+
+      if (!gd.voucherWinner && (gd.p1Pts >= 3 || gd.p2Pts >= 3)) {
+        gd.voucherWinner = gd.p1Pts >= 3 ? 'p1' : 'p2';
+        SFX.win();
+        launchConfetti(80);
+      }
+
+      gd.turn = other;
+      gd.flipped = false;
+      if (state.connectionMode === 'online') syncRoomUpdate({ gameData: gd });
+      renderTodGame();
+    };
+
+    // =========================================================================
+    // GAME 5: MYSTERY DARE WHEEL (SPICY)
+    // =========================================================================
+    const WHEEL_ICONS = ['🔥', '💋', '🎲', '✨', '😈', '💌'];
+    const WHEEL_COLORS = ['#e11d48', '#9333ea', '#db2777', '#be123c', '#7e22ce', '#f43f5e'];
+
+    function initWheelGame(shouldSync) {
+      if (shouldSync || state.connectionMode === 'local') {
+        state.gameData = {
+          phase: 'setup', // 'setup' | 'wheel' | 'revealed'
+          localSetupPlayer: 'p1',
+          p1Dares: ['', '', ''], // dares written by p1 for p2
+          p2Dares: ['', '', ''], // dares written by p2 for p1
+          p1Ready: false,
+          p2Ready: false,
+          rotation: 0,
+          spinning: false,
+          selectedIdx: null
+        };
+        if (state.connectionMode === 'online') {
+          syncRoomUpdate({ currentGame: 'wheel', gameData: state.gameData });
+        }
+      }
+      renderWheelGame();
+    }
+
+    function renderWheelGame() {
+      const container = document.getElementById('game-container');
+      const gd = state.gameData;
+
+      if (gd.phase === 'setup') {
+        const activeSetup = state.connectionMode === 'local' ? gd.localSetupPlayer : state.myRole;
+        const partnerKey = activeSetup === 'p1' ? 'p2' : 'p1';
+        const alreadyReady = activeSetup === 'p1' ? gd.p1Ready : gd.p2Ready;
+
+        if (state.connectionMode === 'online' && alreadyReady) {
+          container.innerHTML = `
+            <div class="flex-1 flex flex-col justify-center items-center text-center gap-3">
+              <div class="text-4xl animate-bounce">🤫</div>
+              <h3 class="text-xl font-extrabold">Dares Locked In!</h3>
+              <p class="text-xs text-white/60">Waiting for ${state.players[partnerKey].name} to secretly load their 3 dares...</p>
+            </div>
+          `;
+          return;
+        }
+
+        const currentArr = activeSetup === 'p1' ? gd.p1Dares : gd.p2Dares;
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col gap-3">
+            <div class="glass rounded-3xl p-4">
+              <p class="text-xs font-bold uppercase tracking-wider text-rose-300 mb-1">Secret Setup (${state.players[activeSetup].name})</p>
+              <h3 class="text-base font-extrabold mb-3">Write 3 secret dares for ${state.players[partnerKey].name}:</h3>
+              <div class="space-y-2.5">
+                ${[0, 1, 2].map(i => `
+                  <input id="wheel-in-${i}" type="text" value="${currentArr[i] || ''}" placeholder="Secret dare #${i + 1}..."
+                    class="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-rose-400" />
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- 1-Tap Suggestion Chips -->
+            <div class="glass rounded-2xl p-3">
+              <p class="text-[11px] font-bold text-white/50 mb-2">Tap to auto-fill:</p>
+              <div class="flex flex-wrap gap-1.5">
+                ${WHEEL_CHIPS.map(chip => `
+                  <button type="button" onclick="fillWheelChip('${chip.replace(/'/g, "\\'")}')"
+                    class="px-2.5 py-1.5 rounded-full bg-rose-500/15 border border-rose-400/25 text-[11px] font-semibold text-rose-200 active:scale-95">
+                    ${chip}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <button id="btn-wheel-lock" class="w-full py-3.5 rounded-2xl btn-primary font-bold text-sm mt-auto">
+              Lock In Secret Dares 🔒
+            </button>
+          </div>
+        `;
+
+        document.getElementById('btn-wheel-lock').onclick = () => {
+          const vals = [0, 1, 2].map(i => document.getElementById(`wheel-in-${i}`).value.trim() || WHEEL_CHIPS[i]);
+          SFX.good();
+          if (activeSetup === 'p1') {
+            gd.p1Dares = vals;
+            gd.p1Ready = true;
+          } else {
+            gd.p2Dares = vals;
+            gd.p2Ready = true;
+          }
+
+          if (state.connectionMode === 'local' && activeSetup === 'p1') {
+            gd.localSetupPlayer = 'p2';
+            showHandoff('p2', "Your turn to secretly load 3 dares!", () => renderWheelGame());
+          } else {
+            if (gd.p1Ready && gd.p2Ready) gd.phase = 'wheel';
+            if (state.connectionMode === 'online') syncRoomUpdate({ gameData: gd });
+            renderWheelGame();
+          }
+        };
+        return;
+      }
+
+      // Wheel & Reveal View
+      const allDares = [
+        { text: gd.p1Dares[0], forPlayer: 'p2', from: 'p1' },
+        { text: gd.p2Dares[0], forPlayer: 'p1', from: 'p2' },
+        { text: gd.p1Dares[1], forPlayer: 'p2', from: 'p1' },
+        { text: gd.p2Dares[1], forPlayer: 'p1', from: 'p2' },
+        { text: gd.p1Dares[2], forPlayer: 'p2', from: 'p1' },
+        { text: gd.p2Dares[2], forPlayer: 'p1', from: 'p2' }
+      ];
+
+      container.innerHTML = `
+        <div class="flex-1 flex flex-col items-center justify-center gap-5">
+          <div class="relative w-72 h-72 flex items-center justify-center">
+            <!-- Pointer -->
+            <div class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 text-2xl drop-shadow-lg">🔻</div>
+            <canvas id="wheel-canvas" width="288" height="288"
+              style="transform: rotate(${gd.rotation}deg); transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99);"
+              class="w-72 h-72 rounded-full shadow-2xl border-4 border-white/20"></canvas>
+          </div>
+
+          ${gd.selectedIdx !== null && !gd.spinning ? `
+            <div class="glass rounded-3xl p-5 w-full text-center border-rose-400/40 animate-pop">
+              <p class="text-xs font-bold uppercase tracking-widest text-rose-300 mb-1">
+                Secret Dare for ${state.players[allDares[gd.selectedIdx].forPlayer].avatar} ${state.players[allDares[gd.selectedIdx].forPlayer].name}
+              </p>
+              <h3 class="text-xl font-extrabold mb-3">${allDares[gd.selectedIdx].text}</h3>
+              <button id="btn-spin-wheel" class="w-full py-3 rounded-2xl btn-primary font-bold text-sm">Spin Again 🎡</button>
+            </div>
+          ` : `
+            <button id="btn-spin-wheel" class="w-full max-w-xs py-4 rounded-2xl btn-primary font-extrabold text-base" ${gd.spinning ? 'disabled' : ''}>
+              ${gd.spinning ? 'Spinning...' : 'Spin the Mystery Wheel 🎡'}
+            </button>
+          `}
+        </div>
+      `;
+
+      drawWheelCanvas();
+
+      const spinBtn = document.getElementById('btn-spin-wheel');
+      if (spinBtn) {
+        spinBtn.onclick = () => {
+          SFX.good();
+          const slice = Math.floor(Math.random() * 6);
+          // Pointer is at top (-90deg). Slice i center is at i*60 + 30 deg.
+          const extraSpins = 360 * 5;
+          const targetAngle = gd.rotation + extraSpins + (360 - (gd.rotation % 360)) + (270 - (slice * 60 + 30));
+          gd.rotation = targetAngle;
+          gd.selectedIdx = slice;
+          gd.spinning = true;
+          if (state.connectionMode === 'online') syncRoomUpdate({ gameData: gd });
+          renderWheelGame();
+
+          setTimeout(() => {
+            gd.spinning = false;
+            SFX.win();
+            launchConfetti(60);
+            if (state.connectionMode === 'online') syncRoomUpdate({ 'gameData.spinning': false });
+            renderWheelGame();
+          }, 4100);
+        };
+      }
+    }
+
+    function drawWheelCanvas() {
+      const canvas = document.getElementById('wheel-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const cx = 144, cy = 144, r = 140;
+      const arc = (2 * Math.PI) / 6;
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, i * arc, (i + 1) * arc);
+        ctx.fillStyle = WHEEL_COLORS[i];
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(i * arc + arc / 2);
+        ctx.font = '28px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(WHEEL_ICONS[i], r * 0.62, 0);
+        ctx.restore();
+      }
+    }
+
+    window.fillWheelChip = function(text) {
+      SFX.tap();
+      for (let i = 0; i < 3; i++) {
+        const el = document.getElementById(`wheel-in-${i}`);
+        if (el && !el.value.trim()) {
+          el.value = text;
+          return;
+        }
+      }
+      const el0 = document.getElementById('wheel-in-0');
+      if (el0) el0.value = text;
+    };
+
+    // =========================================================================
+    // GAME 6: SCRATCH-OFF LOVE COUPONS (SPICY)
+    // =========================================================================
+    const FOIL_STYLES = {
+      rosegold: { label: 'Rose Gold', colors: ['#f9a8d4', '#f472b6', '#fbbf24'] },
+      crimson: { label: 'Crimson Velvet', colors: ['#9f1239', '#e11d48', '#4c0519'] },
+      holo: { label: 'Holographic', colors: ['#818cf8', '#f472b6', '#34d399'] }
+    };
+
+    function initScratchGame(shouldSync) {
+      if (shouldSync || state.connectionMode === 'local') {
+        state.gameData = {
+          phase: 'create', // 'create' | 'scratch' | 'claimed'
+          sender: 'p1',
+          title: COUPON_PRESETS[0].title,
+          desc: COUPON_PRESETS[0].desc,
+          icon: COUPON_PRESETS[0].icon,
+          foil: 'rosegold'
+        };
+        if (state.connectionMode === 'online') {
+          syncRoomUpdate({ currentGame: 'scratch', gameData: state.gameData });
+        }
+      }
+      renderScratchGame();
+    }
+
+    function renderScratchGame() {
+      const container = document.getElementById('game-container');
+      const gd = state.gameData;
+      const receiverKey = gd.sender === 'p1' ? 'p2' : 'p1';
+
+      if (gd.phase === 'create') {
+        if (state.connectionMode === 'online' && state.myRole !== gd.sender) {
+          container.innerHTML = `
+            <div class="flex-1 flex flex-col justify-center items-center text-center gap-3">
+              <div class="text-4xl animate-pulse">💌</div>
+              <h3 class="text-xl font-extrabold">${state.players[gd.sender].name} is crafting a coupon...</h3>
+              <p class="text-xs text-white/60">Get ready to scratch off your secret reward!</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col gap-3">
+            <div class="glass rounded-3xl p-4 space-y-3">
+              <p class="text-xs font-bold uppercase tracking-wider text-rose-300">Send a Secret Coupon to ${state.players[receiverKey].name}</p>
+              <div class="space-y-1.5 max-h-40 overflow-y-auto no-scrollbar">
+                ${COUPON_PRESETS.map((c, idx) => `
+                  <button onclick="selectCouponPreset(${idx})"
+                    class="w-full text-left px-3 py-2 rounded-xl border text-xs transition-all flex items-center gap-2.5 ${gd.title === c.title ? 'bg-rose-500/25 border-rose-400' : 'bg-black/25 border-white/10'}">
+                    <span class="text-lg">${c.icon}</span>
+                    <div>
+                      <div class="font-bold text-white">${c.title}</div>
+                      <div class="text-[11px] text-white/60">${c.desc}</div>
+                    </div>
+                  </button>
+                `).join('')}
+              </div>
+
+              <input id="coupon-custom-title" type="text" placeholder="Or write your own custom favor..."
+                class="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder-white/35 focus:outline-none focus:border-rose-400" />
+
+              <div>
+                <p class="text-[11px] font-bold text-white/50 mb-1.5">Foil Style</p>
+                <div class="grid grid-cols-3 gap-2">
+                  ${Object.entries(FOIL_STYLES).map(([k, v]) => `
+                    <button onclick="selectFoil('${k}')" class="py-2 rounded-xl text-xs font-bold border ${gd.foil === k ? 'border-white bg-white/15' : 'border-white/10 bg-black/25 text-white/60'}">
+                      ${v.label}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <button id="btn-send-coupon" class="w-full py-3.5 rounded-2xl btn-primary font-bold text-sm mt-auto">
+              Seal & Send Coupon 🎟️
+            </button>
+          </div>
+        `;
+
+        document.getElementById('btn-send-coupon').onclick = () => {
+          const custom = document.getElementById('coupon-custom-title').value.trim();
+          if (custom) {
+            gd.title = custom;
+            gd.desc = `A secret custom favor from ${state.players[gd.sender].name}.`;
+            gd.icon = '💋';
+          }
+          gd.phase = 'scratch';
+          SFX.good();
+          if (state.connectionMode === 'local') {
+            showHandoff(receiverKey, "You received a secret scratch-off coupon!", () => renderScratchGame());
+          } else {
+            syncRoomUpdate({ gameData: gd });
+            renderScratchGame();
+          }
+        };
+        return;
+      }
+
+      // Scratch / Claimed View
+      container.innerHTML = `
+        <div class="flex-1 flex flex-col justify-center items-center gap-5">
+          <div class="text-center">
+            <p class="text-xs font-bold uppercase tracking-widest text-rose-300">For ${state.players[receiverKey].avatar} ${state.players[receiverKey].name}</p>
+            <h3 class="text-lg font-extrabold">${gd.phase === 'claimed' ? 'Coupon Claimed! 🎉' : 'Rub the foil to reveal your reward'}</h3>
+          </div>
+
+          <!-- Scratch Card -->
+          <div class="relative w-full max-w-xs aspect-[16/10] rounded-3xl overflow-hidden shadow-2xl border-2 border-rose-300/40 select-none touch-none">
+            <!-- Underneath Reward -->
+            <div class="absolute inset-0 bg-gradient-to-br from-rose-950 via-pink-900 to-amber-900 flex flex-col items-center justify-center p-5 text-center">
+              <div class="text-4xl mb-2">${gd.icon}</div>
+              <h4 class="text-lg font-extrabold text-white leading-tight">${gd.title}</h4>
+              <p class="text-xs text-rose-200/80 mt-1">${gd.desc}</p>
+            </div>
+            <!-- Foil Canvas -->
+            ${gd.phase === 'scratch' ? `<canvas id="scratch-canvas" class="absolute inset-0 w-full h-full cursor-pointer"></canvas>` : ''}
+          </div>
+
+          <button id="btn-claim-coupon" class="${gd.phase === 'claimed' ? 'hidden' : 'opacity-40 pointer-events-none'} w-full max-w-xs py-3.5 rounded-2xl btn-primary font-extrabold text-sm transition-opacity">
+            Claim Coupon 🎉
+          </button>
+
+          ${gd.phase === 'claimed' ? `
+            <button id="btn-new-coupon" class="w-full max-w-xs py-3.5 rounded-2xl glass font-bold text-sm hover:bg-white/15">
+              Send One Back 💌
+            </button>
+          ` : ''}
+        </div>
+      `;
+
+      if (gd.phase === 'scratch') setupScratchCanvas();
+
+      const claimBtn = document.getElementById('btn-claim-coupon');
+      if (claimBtn) {
+        claimBtn.onclick = () => {
+          gd.phase = 'claimed';
+          SFX.win();
+          launchConfetti(90);
+          if (state.connectionMode === 'online') syncRoomUpdate({ 'gameData.phase': 'claimed' });
+          renderScratchGame();
+        };
+      }
+
+      const newBtn = document.getElementById('btn-new-coupon');
+      if (newBtn) {
+        newBtn.onclick = () => {
+          gd.sender = gd.sender === 'p1' ? 'p2' : 'p1';
+          gd.phase = 'create';
+          if (state.connectionMode === 'online') syncRoomUpdate({ gameData: gd });
+          renderScratchGame();
+        };
+      }
+    }
+
+    function setupScratchCanvas() {
+      const canvas = document.getElementById('scratch-canvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      const ctx = canvas.getContext('2d');
+
+      // Draw metallic gradient foil
+      const foil = FOIL_STYLES[state.gameData.foil] || FOIL_STYLES.rosegold;
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, foil.colors[0]);
+      grad.addColorStop(0.5, foil.colors[1]);
+      grad.addColorStop(1, foil.colors[2]);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Foil text overlay
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.font = 'bold 16px Plus Jakarta Sans, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✨ SCRATCH HERE ✨', canvas.width / 2, canvas.height / 2);
+
+      let scratching = false;
+      let scratchCount = 0;
+      let unlocked = false;
+
+      const scratchAt = (e) => {
+        e.preventDefault();
+        const r = canvas.getBoundingClientRect();
+        const cx = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+        const cy = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+        ctx.fill();
+
+        scratchCount++;
+        if (!unlocked && scratchCount > 28) {
+          unlocked = true;
+          const btn = document.getElementById('btn-claim-coupon');
+          if (btn) {
+            btn.classList.remove('opacity-40', 'pointer-events-none');
+            SFX.good();
+          }
+        }
+      };
+
+      canvas.addEventListener('mousedown', (e) => { scratching = true; scratchAt(e); });
+      canvas.addEventListener('mousemove', (e) => { if (scratching) scratchAt(e); });
+      window.addEventListener('mouseup', () => { scratching = false; });
+      canvas.addEventListener('touchstart', (e) => { scratching = true; scratchAt(e); }, { passive: false });
+      canvas.addEventListener('touchmove', (e) => { if (scratching) scratchAt(e); }, { passive: false });
+      canvas.addEventListener('touchend', () => { scratching = false; });
+    }
+
+    window.selectCouponPreset = (idx) => {
+      SFX.tap();
+      const c = COUPON_PRESETS[idx];
+      state.gameData.title = c.title;
+      state.gameData.desc = c.desc;
+      state.gameData.icon = c.icon;
+      renderScratchGame();
+    };
+
+    window.selectFoil = (foilKey) => {
+      SFX.tap();
+      state.gameData.foil = foilKey;
+      renderScratchGame();
+    };
+  </script>
+</body>
+</html>
